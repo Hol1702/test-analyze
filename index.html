@@ -1,0 +1,994 @@
+cat > /home/claude/test-app/index.html << 'HTMLEOF'
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AIテストメーカー ＆ 弱点分析ツール</title>
+    <style>
+        :root {
+            --primary: #4f46e5;
+            --primary-hover: #4338ca;
+            --bg: #f8fafc;
+            --card: #ffffff;
+            --text: #1e293b;
+            --muted: #64748b;
+            --border: #e2e8f0;
+            --green: #10b981;
+            --amber: #f59e0b;
+            --red: #ef4444;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0;
+            font-family: 'Helvetica Neue', Arial, 'Hiragino Kaku Gothic ProN', Meiryo, sans-serif; }
+        body { background: var(--bg); color: var(--text); line-height: 1.6; padding: 20px; }
+
+        .container { max-width: 1020px; margin: 0 auto; background: var(--card);
+            border-radius: 14px; box-shadow: 0 4px 24px rgba(0,0,0,0.10); overflow: hidden; }
+
+        header { background: linear-gradient(135deg, #4f46e5 0%, #3730a3 100%);
+            color: white; padding: 28px 26px; text-align: center; }
+        header h1 { font-size: 22px; margin-bottom: 6px; }
+        header p { font-size: 13px; opacity: 0.85; }
+
+        .steps { display: flex; background: #f1f5f9; padding: 10px 16px;
+            border-bottom: 1px solid var(--border); gap: 4px; flex-wrap: wrap; }
+        .step { font-size: 11px; font-weight: bold; color: var(--muted);
+            padding: 5px 12px; border-radius: 20px; transition: all 0.3s; white-space: nowrap; }
+        .step.active { background: var(--primary); color: white; }
+        .step.done { background: var(--green); color: white; }
+
+        .screen { padding: 26px 24px; display: none; }
+        .screen.active { display: block; }
+
+        h2 { font-size: 16px; margin-bottom: 16px; color: #312e81;
+            border-left: 4px solid var(--primary); padding-left: 10px; }
+        h3 { font-size: 14px; margin-bottom: 10px; }
+        .help { font-size: 12px; color: var(--muted); margin-bottom: 8px; line-height: 1.6; }
+        .form-group { margin-bottom: 18px; }
+        .form-row { display: flex; gap: 14px; flex-wrap: wrap; }
+        .form-row .form-group { flex: 1; min-width: 160px; }
+        label { display: block; font-weight: bold; font-size: 13px; margin-bottom: 5px; }
+
+        select, input[type="number"], input[type="text"], textarea {
+            width: 100%; padding: 8px 11px; border: 1px solid var(--border);
+            border-radius: 6px; font-size: 14px; background: #f8fafc; transition: border-color 0.2s; }
+        select:focus, input:focus, textarea:focus {
+            outline: none; border-color: var(--primary); background: white; }
+        input[type="number"] { -moz-appearance: textfield; }
+        input[type="number"]::-webkit-outer-spin-button,
+        input[type="number"]::-webkit-inner-spin-button { -webkit-appearance: none; }
+
+        /* ── Upload groups ── */
+        .upload-section-label {
+            display: flex; align-items: center; gap: 8px; margin-bottom: 10px;
+        }
+        .upload-section-label label { margin-bottom: 0; }
+        .badge-opt { display: inline-block; background: #fef3c7; color: #92400e;
+            font-size: 10px; font-weight: bold; padding: 2px 7px; border-radius: 10px; }
+
+        .notice-box { background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 8px;
+            padding: 12px 14px; font-size: 12px; color: #1e40af; margin-bottom: 14px; line-height: 1.7; }
+        .notice-box strong { display: block; margin-bottom: 4px; font-size: 13px; }
+
+        .test-groups { display: flex; flex-direction: column; gap: 12px; }
+
+        .test-group-card {
+            border: 2px solid var(--border); border-radius: 10px; overflow: hidden;
+            transition: border-color 0.2s;
+        }
+        .test-group-card.has-images { border-color: var(--primary); }
+
+        .tg-header { display: flex; align-items: center; gap: 10px;
+            background: #f8fafc; padding: 10px 14px; border-bottom: 1px solid var(--border); }
+        .tg-num { width: 26px; height: 26px; border-radius: 50%;
+            background: var(--primary); color: white; font-size: 12px; font-weight: bold;
+            display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+        .tg-title { font-size: 13px; font-weight: bold; flex: 1; }
+        .tg-count { font-size: 11px; color: var(--muted); }
+        .tg-remove { background: none; border: 1px solid var(--border); color: var(--muted);
+            border-radius: 4px; padding: 3px 8px; font-size: 11px; cursor: pointer; transition: all 0.15s; }
+        .tg-remove:hover { border-color: var(--red); color: var(--red); }
+
+        .tg-body { padding: 12px 14px; }
+
+        .upload-zone { border: 2px dashed #cbd5e1; border-radius: 8px; padding: 18px;
+            text-align: center; cursor: pointer; transition: all 0.2s; background: white; }
+        .upload-zone:hover { border-color: var(--primary); background: #eff6ff; }
+        .upload-zone .uz-icon { font-size: 28px; margin-bottom: 6px; }
+        .upload-zone p { font-size: 12px; color: var(--muted); }
+        .upload-zone strong { color: var(--primary); font-size: 13px; }
+
+        .thumbs { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+        .thumb { position: relative; width: 72px; height: 72px; border-radius: 6px;
+            background-size: cover; background-position: center; border: 2px solid var(--border); }
+        .thumb .rm { position: absolute; top: -5px; right: -5px; background: var(--red);
+            color: white; border-radius: 50%; width: 18px; height: 18px;
+            font-size: 11px; line-height: 18px; text-align: center; cursor: pointer;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.2); }
+
+        .add-group-btn { display: flex; align-items: center; justify-content: center; gap: 8px;
+            border: 2px dashed var(--primary); border-radius: 10px; padding: 12px;
+            color: var(--primary); font-size: 13px; font-weight: bold; cursor: pointer;
+            background: #fafafe; transition: all 0.2s; width: 100%; margin-top: 4px; }
+        .add-group-btn:hover { background: #eff6ff; }
+
+        /* Format analysis result */
+        .format-card { background: #f0fdf4; border: 1px solid #86efac; border-radius: 8px;
+            padding: 14px 16px; margin-bottom: 16px; display: none; }
+        .format-card.show { display: block; }
+        .format-card h4 { font-size: 13px; color: #065f46; margin-bottom: 8px; }
+        .format-tag { display: inline-block; background: white; border: 1px solid #86efac;
+            color: #047857; font-size: 11px; font-weight: bold; padding: 2px 8px;
+            border-radius: 20px; margin: 2px; }
+
+        /* Buttons */
+        .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+            background: var(--primary); color: white; padding: 11px 20px; border: none;
+            border-radius: 7px; font-size: 14px; font-weight: bold; cursor: pointer;
+            transition: all 0.2s; width: 100%; }
+        .btn:hover:not(:disabled) { background: var(--primary-hover); transform: translateY(-1px); box-shadow: 0 4px 12px rgba(79,70,229,0.25); }
+        .btn:disabled { opacity: 0.55; cursor: not-allowed; transform: none; box-shadow: none; }
+        .btn-secondary { background: #e2e8f0; color: var(--text); }
+        .btn-secondary:hover:not(:disabled) { background: #cbd5e1; box-shadow: none; }
+        .btn-green { background: #059669; }
+        .btn-green:hover:not(:disabled) { background: #047857; }
+        .nav-btns { display: flex; gap: 10px; margin-top: 22px; }
+
+        /* Tabs */
+        .tabs { display: flex; border-bottom: 2px solid var(--border); margin-bottom: 18px; }
+        .tab { flex: 1; padding: 10px 6px; text-align: center; cursor: pointer; font-weight: bold;
+            font-size: 12px; color: var(--muted); border-bottom: 3px solid transparent;
+            margin-bottom: -2px; transition: all 0.2s; }
+        .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+
+        /* Test paper */
+        .test-paper { background: white; border: 2px solid #94a3b8; padding: 28px 26px;
+            border-radius: 4px; font-family: 'Times New Roman', Georgia, serif;
+            box-shadow: inset 0 0 8px rgba(0,0,0,0.04); margin-bottom: 20px; }
+        .tp-header { display: flex; justify-content: space-between; align-items: flex-start;
+            border-bottom: 3px double #000; padding-bottom: 12px; margin-bottom: 22px; flex-wrap: wrap; gap: 10px; }
+        .tp-title { font-size: 17px; font-weight: bold; line-height: 1.4; }
+        .tp-meta-box { border: 1px solid #000; padding: 5px 12px; font-size: 12px;
+            display: flex; gap: 16px; }
+        .tp-name { font-size: 11px; color: #555; margin-top: 4px; }
+
+        .qblock { margin-bottom: 26px; }
+        .qtitle { font-weight: bold; font-size: 14px; padding-bottom: 6px;
+            border-bottom: 1px solid #ddd; margin-bottom: 12px; }
+        .qsub { margin-left: 6px; margin-bottom: 14px; line-height: 1.85; }
+        .qmeta { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+        .qtype-badge { display: inline-block; border: 1px solid #94a3b8; color: #475569;
+            font-size: 10px; padding: 1px 6px; border-radius: 3px; font-family: sans-serif; }
+        .qscore-badge { display: inline-block; background: #f1f5f9; border: 1px solid var(--border);
+            color: var(--muted); font-size: 10px; font-weight: bold; padding: 1px 7px;
+            border-radius: 10px; font-family: sans-serif; white-space: nowrap; }
+        .qtext { font-size: 14px; line-height: 1.85; font-family: sans-serif; }
+        .ans-box { background: #f0fdf4; border: 1px dashed #86efac; padding: 11px 14px;
+            border-radius: 6px; margin-top: 6px; display: none; font-size: 13px;
+            line-height: 1.75; font-family: sans-serif; }
+        .ans-box.open { display: block; }
+        .ans-btn { background: none; border: 1px solid var(--primary); color: var(--primary);
+            padding: 3px 10px; font-size: 11px; border-radius: 4px; cursor: pointer;
+            margin-top: 6px; font-family: sans-serif; transition: all 0.2s; }
+        .ans-btn:hover { background: var(--primary); color: white; }
+
+        /* Score table */
+        .sc-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+        .sc-table th { background: #f1f5f9; padding: 8px 10px; text-align: left;
+            font-size: 11px; color: var(--muted); border-bottom: 2px solid var(--border); font-family: sans-serif; }
+        .sc-table td { padding: 9px 10px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+        .sc-table tr:last-child td { border-bottom: none; }
+        .sc-table .type-col { width: 80px; }
+        .sc-table .score-col { width: 60px; text-align: center; font-weight: bold; color: var(--primary); }
+        .sc-table .result-col { width: 150px; }
+
+        .res-toggle { display: flex; gap: 6px; }
+        .res-btn { padding: 4px 12px; border: 2px solid var(--border); border-radius: 20px;
+            font-size: 12px; font-weight: bold; cursor: pointer; background: white;
+            transition: all 0.15s; font-family: sans-serif; }
+        .res-btn.ok { border-color: var(--green); color: var(--green); }
+        .res-btn.ok.on { background: var(--green); color: white; }
+        .res-btn.ng { border-color: var(--red); color: var(--red); }
+        .res-btn.ng.on { background: var(--red); color: white; }
+
+        .score-bar-wrap { margin-top: 16px; background: #f8fafc; border: 1px solid var(--border);
+            border-radius: 10px; padding: 16px 20px; display: flex; align-items: center;
+            gap: 20px; flex-wrap: wrap; }
+        .big-score { font-size: 40px; font-weight: bold; color: var(--primary); line-height: 1; }
+        .score-sub { font-size: 12px; color: var(--muted); }
+        .bar-outer { flex: 1; min-width: 160px; }
+        .bar-label { font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+        .bar-bg { background: var(--border); border-radius: 10px; height: 10px; overflow: hidden; }
+        .bar-fill { height: 100%; border-radius: 10px; background: var(--primary); transition: width 0.8s ease; }
+
+        /* Analysis */
+        .analysis-card { background: linear-gradient(135deg,#eff6ff,#e0f2fe);
+            border: 1px solid #bfdbfe; border-radius: 10px; padding: 20px; margin-bottom: 20px; }
+        .analysis-card h3 { color: #1d4ed8; margin-bottom: 12px; }
+        .res-score-big { font-size: 44px; font-weight: bold; color: var(--primary); line-height: 1; }
+        .weak-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+        .weak-tag { background: #fee2e2; color: #991b1b; font-size: 12px; font-weight: bold;
+            padding: 3px 12px; border-radius: 20px; }
+        .advice-item { display: flex; gap: 8px; padding: 6px 0;
+            border-top: 1px solid rgba(0,0,0,0.07); font-size: 13px; line-height: 1.6; }
+        .advice-item:first-child { border-top: none; }
+
+        .api-notice { background: #fffbeb; border: 1px solid #fcd34d; padding: 10px 14px;
+            border-radius: 6px; font-size: 12px; color: #92400e; margin-bottom: 14px; display: none; }
+
+        .loading-overlay { position: fixed; inset: 0; background: rgba(255,255,255,0.9);
+            flex-direction: column; justify-content: center; align-items: center;
+            z-index: 1000; display: none; }
+        .loading-overlay.show { display: flex; }
+        .spinner { width: 46px; height: 46px; border: 5px solid #e2e8f0;
+            border-top-color: var(--primary); border-radius: 50%;
+            animation: spin 0.8s linear infinite; margin-bottom: 14px; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        .pw-overlay { position: fixed; inset: 0; background: rgba(15,10,40,0.78);
+            display: flex; justify-content: center; align-items: center; z-index: 2000; }
+        .pw-overlay.hidden { display: none; }
+        .pw-modal { background: white; border-radius: 14px; padding: 36px 32px;
+            width: 340px; box-shadow: 0 24px 60px rgba(0,0,0,0.35); text-align: center; }
+        .pw-icon { font-size: 40px; margin-bottom: 10px; }
+        .pw-modal h3 { font-size: 17px; color: #312e81; margin-bottom: 6px; }
+        .pw-modal p { font-size: 12px; color: var(--muted); margin-bottom: 20px; }
+        .pw-wrap { border: 2px solid var(--border); border-radius: 8px; overflow: hidden;
+            margin-bottom: 10px; }
+        .pw-wrap:focus-within { border-color: var(--primary); }
+        .pw-wrap input { width: 100%; border: none; padding: 12px; font-size: 22px;
+            letter-spacing: 0.35em; text-align: center; background: #f8fafc; outline: none; }
+        .pw-err { color: var(--red); font-size: 12px; font-weight: bold; margin-bottom: 12px; min-height: 18px; }
+        .pw-shake { animation: shake 0.4s ease; }
+        @keyframes shake { 0%,100%{transform:translateX(0)} 25%{transform:translateX(-8px)} 75%{transform:translateX(8px)} }
+
+        @media (max-width: 600px) {
+            body { padding: 8px; }
+            .screen { padding: 18px 14px; }
+            .test-paper { padding: 16px 12px; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- PW Modal -->
+<div class="pw-overlay" id="pw-overlay">
+    <div class="pw-modal" id="pw-modal">
+        <div class="pw-icon">🔐</div>
+        <h3>パスワードを入力</h3>
+        <p>このアプリを使用するにはパスワードが必要です。</p>
+        <div class="pw-wrap">
+            <input type="password" id="pw-input" maxlength="10" placeholder="••••••"
+                onkeydown="if(event.key==='Enter')checkPw()">
+        </div>
+        <div class="pw-err" id="pw-err"></div>
+        <button class="btn" onclick="checkPw()">✓ ログイン</button>
+    </div>
+</div>
+
+<div class="container">
+    <header>
+        <h1>📚 マイ専用・定期テスト対策AI</h1>
+        <p>過去問写真から形式を完全コピー → 予想テスト生成 → 採点 → 弱点分析まで一気通貫</p>
+    </header>
+
+    <div class="steps">
+        <div class="step active" id="si-1">1. 情報・写真入力</div>
+        <div class="step" id="si-2">2. 予想テスト</div>
+        <div class="step" id="si-3">3. 採点入力</div>
+        <div class="step" id="si-4">4. 弱点分析</div>
+    </div>
+
+    <!-- ══ STEP 1 ══ -->
+    <div class="screen active" id="screen-1">
+        <h2>ステップ1：テスト情報を入力する</h2>
+
+        <div class="form-row">
+            <div class="form-group">
+                <label>教科</label>
+                <select id="subject-select" onchange="updatePlaceholders()">
+                    <option value="歴史">社会（歴史）</option>
+                    <option value="公民">社会（公民）</option>
+                    <option value="地理">社会（地理）</option>
+                    <option value="数学">数学</option>
+                    <option value="理科">理科</option>
+                    <option value="英語">英語</option>
+                    <option value="国語">国語</option>
+                    <option value="その他">その他</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label>教科書</label>
+                <select id="textbook-select">
+                    <option value="東京書籍">東京書籍</option>
+                    <option value="帝国書院">帝国書院</option>
+                    <option value="教育出版">教育出版</option>
+                    <option value="数研出版">数研出版</option>
+                    <option value="啓林館">啓林館</option>
+                    <option value="三省堂">三省堂</option>
+                    <option value="光村図書">光村図書</option>
+                    <option value="その他">その他</option>
+                </select>
+            </div>
+            <div class="form-group" style="max-width:130px">
+                <label>テストの満点</label>
+                <input type="number" id="total-score" value="100" min="10" max="500">
+                <p class="help" style="margin-top:4px">点（例：100）</p>
+            </div>
+        </div>
+
+        <div class="form-group">
+            <label>テスト範囲・重要キーワード <span style="color:var(--red)">*</span></label>
+            <p class="help">教科書のページ数・単元名・重要語句を入力してください。</p>
+            <textarea id="test-range" rows="4"
+                placeholder="例：歴史：教科書 p.60〜p.85（織田信長、豊臣秀吉、天下統一の流れ、キリスト教の伝来と禁止令など）"></textarea>
+        </div>
+
+        <div class="form-group">
+            <label>先生の出題の特徴・クセ（任意）</label>
+            <textarea id="teacher-feature" rows="2"
+                placeholder="例：教科書の注釈・コラムから必ず1問出る。記述問題の採点が厳しくキーワードがないと減点される。"></textarea>
+        </div>
+
+        <!-- Upload section -->
+        <div class="form-group">
+            <div class="upload-section-label">
+                <label>過去のテスト写真</label>
+                <span class="badge-opt">任意</span>
+            </div>
+
+            <div class="notice-box">
+                <strong>📋 アップロードのルール</strong>
+                ・<strong>1つのエリアには1テスト分の写真だけ</strong>を入れてください（表面・裏面など複数枚OK）<br>
+                ・写真をアップロードすると、AIが問題数・配点・問題形式を自動で分析します<br>
+                ・分析した形式に合わせて模擬テストを作成するので、写真が多いほど精度が上がります<br>
+                ・写真がなくても模擬テストは生成できます
+            </div>
+
+            <div class="test-groups" id="test-groups"></div>
+            <button class="add-group-btn" onclick="addTestGroup()">＋ テストを追加する</button>
+        </div>
+
+        <!-- Format analysis result -->
+        <div class="format-card" id="format-card">
+            <h4>✅ 形式分析結果</h4>
+            <div id="format-summary"></div>
+            <div id="format-tags" style="margin-top:8px"></div>
+        </div>
+
+        <button class="btn" id="generate-btn" onclick="handleGenerate()">✨ テストを生成する</button>
+    </div>
+
+    <!-- ══ STEP 2 ══ -->
+    <div class="screen" id="screen-2">
+        <h2>ステップ2：AIが生成した予想テスト</h2>
+        <div class="api-notice" id="api-notice-2">⚠️ AI生成に失敗したためサンプル問題を表示しています。</div>
+        <p class="help" style="margin-bottom:16px">3パターンから選んで解いてみましょう。</p>
+
+        <div class="tabs">
+            <div class="tab active" id="tab-A" onclick="switchTab('A')">A：基本・標準</div>
+            <div class="tab" id="tab-B" onclick="switchTab('B')">B：応用・クセ再現</div>
+            <div class="tab" id="tab-C" onclick="switchTab('C')">C：記述・思考力</div>
+        </div>
+
+        <div id="content-A">
+            <div class="test-paper">
+                <div class="tp-header">
+                    <div class="tp-title"><span class="subj-disp">社会</span> 定期テスト予想問題<br>
+                        <small style="font-weight:normal;font-size:13px">パターンA：基本・標準</small></div>
+                    <div><div class="tp-meta-box"><span>得点</span><span id="td-A">100</span><span>点</span></div>
+                    <div class="tp-name">氏名：＿＿＿＿＿＿＿＿</div></div>
+                </div>
+                <div id="paper-A"></div>
+            </div>
+        </div>
+        <div id="content-B" style="display:none">
+            <div class="test-paper">
+                <div class="tp-header">
+                    <div class="tp-title"><span class="subj-disp">社会</span> 定期テスト予想問題<br>
+                        <small style="font-weight:normal;font-size:13px">パターンB：応用・先生クセ再現</small></div>
+                    <div><div class="tp-meta-box"><span>得点</span><span id="td-B">100</span><span>点</span></div>
+                    <div class="tp-name">氏名：＿＿＿＿＿＿＿＿</div></div>
+                </div>
+                <div id="paper-B"></div>
+            </div>
+        </div>
+        <div id="content-C" style="display:none">
+            <div class="test-paper">
+                <div class="tp-header">
+                    <div class="tp-title"><span class="subj-disp">社会</span> 定期テスト予想問題<br>
+                        <small style="font-weight:normal;font-size:13px">パターンC：記述・思考力重視</small></div>
+                    <div><div class="tp-meta-box"><span>得点</span><span id="td-C">100</span><span>点</span></div>
+                    <div class="tp-name">氏名：＿＿＿＿＿＿＿＿</div></div>
+                </div>
+                <div id="paper-C"></div>
+            </div>
+        </div>
+
+        <div class="nav-btns">
+            <button class="btn btn-secondary" style="flex:1" onclick="goTo(1)">← 入力に戻る</button>
+            <button class="btn" style="flex:2" onclick="goToScoring()">✍️ 解き終わったので採点する →</button>
+        </div>
+    </div>
+
+    <!-- ══ STEP 3 ══ -->
+    <div class="screen" id="screen-3">
+        <h2>ステップ3：採点入力</h2>
+        <p class="help" style="margin-bottom:14px">各問題の正誤を入力してください。自動で得点・正答率を計算します。</p>
+        <div id="pattern-info" style="font-size:13px;color:var(--muted);margin-bottom:12px"></div>
+
+        <div style="overflow-x:auto">
+            <table class="sc-table">
+                <thead><tr>
+                    <th style="width:34px">#</th>
+                    <th>問題</th>
+                    <th class="type-col">形式</th>
+                    <th class="score-col">配点</th>
+                    <th class="result-col" style="text-align:center">正誤</th>
+                </tr></thead>
+                <tbody id="score-tbody"></tbody>
+            </table>
+        </div>
+
+        <div class="score-bar-wrap">
+            <div>
+                <div class="big-score" id="cur-score">0</div>
+                <div class="score-sub">/ <span id="total-disp">100</span>点</div>
+            </div>
+            <div class="bar-outer">
+                <div class="bar-label">
+                    正答率：<span id="score-pct">0</span>%
+                    （<span id="ok-cnt">0</span>問正解 / <span id="all-cnt">0</span>問中）
+                </div>
+                <div class="bar-bg"><div class="bar-fill" id="score-bar" style="width:0%"></div></div>
+            </div>
+        </div>
+
+        <div class="form-group" style="margin-top:18px">
+            <label>コメント（どんな問題が難しかったか、など）</label>
+            <textarea id="score-comment" rows="2"
+                placeholder="例：記述問題の「なぜ〜か」系がいつも書けない。先生のひっかけ問題に引っかかった。"></textarea>
+        </div>
+
+        <div class="nav-btns">
+            <button class="btn btn-secondary" style="flex:1" onclick="goTo(2)">← テストに戻る</button>
+            <button class="btn btn-green" style="flex:2" onclick="handleAnalyze()">📊 弱点を分析する →</button>
+        </div>
+    </div>
+
+    <!-- ══ STEP 4 ══ -->
+    <div class="screen" id="screen-4">
+        <h2>ステップ4：弱点分析 ＆ お代わり特訓問題</h2>
+        <div class="api-notice" id="api-notice-4">⚠️ AI分析に失敗したためサンプル分析を表示しています。</div>
+
+        <div class="analysis-card">
+            <h3>🎯 AIからの分析アドバイス</h3>
+            <div style="display:flex;gap:20px;align-items:flex-start;flex-wrap:wrap">
+                <div>
+                    <div class="res-score-big" id="res-score">―</div>
+                    <div style="font-size:12px;color:var(--muted)">/ <span id="res-total">100</span>点</div>
+                </div>
+                <div style="flex:1;min-width:200px">
+                    <div id="score-cmt" style="font-size:14px;margin-bottom:8px"></div>
+                    <div class="weak-tags" id="weak-tags"></div>
+                </div>
+            </div>
+            <div id="advice-list" style="margin-top:12px"></div>
+        </div>
+
+        <h3 style="margin-bottom:14px">🔥 弱点克服！お代わり特訓問題（5問）</h3>
+        <div class="test-paper" style="border-color:#10b981">
+            <div class="tp-header" style="border-bottom-color:#10b981">
+                <div class="tp-title" style="color:#065f46;font-size:15px">特訓問題（合計50点）</div>
+                <div class="tp-meta-box" style="border-color:#10b981"><span>得点</span><span>/ 50点</span></div>
+            </div>
+            <div id="extra-qs"></div>
+        </div>
+
+        <div class="nav-btns">
+            <button class="btn btn-secondary" onclick="goTo(1)">🔄 新しいテストを作る</button>
+        </div>
+    </div>
+</div>
+
+<div class="loading-overlay" id="loading">
+    <div class="spinner"></div>
+    <h3 style="color:var(--primary);font-size:16px" id="load-title">処理中...</h3>
+    <p style="font-size:13px;color:var(--muted);margin-top:6px" id="load-msg">しばらくお待ちください</p>
+</div>
+
+<script>
+// ══════════════════════════════
+//  Password
+// ══════════════════════════════
+const CORRECT_PW = 'Study7x';
+function checkPw() {
+    const v = document.getElementById('pw-input').value;
+    if (v === CORRECT_PW) {
+        document.getElementById('pw-overlay').classList.add('hidden');
+    } else {
+        const m = document.getElementById('pw-modal');
+        document.getElementById('pw-err').textContent = 'パスワードが違います。';
+        m.classList.add('pw-shake');
+        setTimeout(() => m.classList.remove('pw-shake'), 400);
+        document.getElementById('pw-input').value = '';
+        document.getElementById('pw-input').focus();
+    }
+}
+
+// ══════════════════════════════
+//  State
+// ══════════════════════════════
+let testGroups = [];       // [{ id, label, images:[{data,mediaType}] }]
+let groupCounter = 0;
+let detectedFormat = null; // 形式分析結果
+let generatedPatterns = {};
+let activePattern = 'A';
+let scoreResults = [];
+
+// ══════════════════════════════
+//  Test group management
+// ══════════════════════════════
+function addTestGroup() {
+    groupCounter++;
+    const id = groupCounter;
+    testGroups.push({ id, label: `テスト${id}`, images: [] });
+    renderGroups();
+}
+
+function removeGroup(id) {
+    testGroups = testGroups.filter(g => g.id !== id);
+    // reset format card if no images left
+    const totalImgs = testGroups.reduce((s,g)=>s+g.images.length,0);
+    if (totalImgs === 0) {
+        detectedFormat = null;
+        document.getElementById('format-card').classList.remove('show');
+    }
+    renderGroups();
+}
+
+function renderGroups() {
+    const container = document.getElementById('test-groups');
+    container.innerHTML = '';
+    testGroups.forEach(g => {
+        const card = document.createElement('div');
+        card.className = 'test-group-card' + (g.images.length > 0 ? ' has-images' : '');
+        card.id = `tg-${g.id}`;
+
+        const imgCount = g.images.length;
+        card.innerHTML = `
+            <div class="tg-header">
+                <div class="tg-num">${g.id}</div>
+                <div class="tg-title">${g.label}</div>
+                <div class="tg-count">${imgCount > 0 ? `📷 ${imgCount}枚` : '写真なし'}</div>
+                <button class="tg-remove" onclick="removeGroup(${g.id})">削除</button>
+            </div>
+            <div class="tg-body">
+                <div class="upload-zone" onclick="document.getElementById('fi-${g.id}').click()">
+                    <div class="uz-icon">📷</div>
+                    <p><strong>ここをクリックして写真をアップロード</strong></p>
+                    <p>この枠には <strong>${g.label}の写真だけ</strong> を入れてください（表・裏など複数枚OK）</p>
+                    <input type="file" id="fi-${g.id}" multiple accept="image/*" style="display:none"
+                        onchange="handleGroupFiles(event, ${g.id})">
+                </div>
+                <div class="thumbs" id="thumbs-${g.id}"></div>
+            </div>`;
+        container.appendChild(card);
+
+        // Restore existing thumbnails
+        g.images.forEach((img, i) => addThumbEl(g.id, img, i));
+    });
+}
+
+function handleGroupFiles(event, groupId) {
+    const g = testGroups.find(x => x.id === groupId);
+    if (!g) return;
+    Array.from(event.target.files).forEach(file => {
+        const reader = new FileReader();
+        reader.onload = e => {
+            const imgData = { data: e.target.result.split(',')[1], mediaType: file.type };
+            g.images.push(imgData);
+            const idx = g.images.length - 1;
+            addThumbEl(groupId, imgData, idx);
+            // Update card border
+            document.getElementById(`tg-${groupId}`)?.classList.add('has-images');
+            document.querySelector(`#tg-${groupId} .tg-count`).textContent = `📷 ${g.images.length}枚`;
+            // Reset format when new images added
+            detectedFormat = null;
+            document.getElementById('format-card').classList.remove('show');
+        };
+        reader.readAsDataURL(file);
+    });
+    event.target.value = '';
+}
+
+function addThumbEl(groupId, imgData, idx) {
+    const thumbsEl = document.getElementById(`thumbs-${groupId}`);
+    if (!thumbsEl) return;
+    const d = document.createElement('div');
+    d.className = 'thumb';
+    d.style.backgroundImage = `url(data:${imgData.mediaType};base64,${imgData.data})`;
+    const rm = document.createElement('div');
+    rm.className = 'rm';
+    rm.textContent = '×';
+    rm.onclick = () => {
+        const g = testGroups.find(x => x.id === groupId);
+        if (g) {
+            g.images.splice(idx, 1);
+            renderGroups(); // re-render to fix indices
+            detectedFormat = null;
+            document.getElementById('format-card').classList.remove('show');
+        }
+    };
+    d.appendChild(rm);
+    thumbsEl.appendChild(d);
+}
+
+// ══════════════════════════════
+//  Navigation
+// ══════════════════════════════
+function goTo(num) {
+    document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+    document.querySelectorAll('.step').forEach((s, i) => {
+        s.classList.remove('active','done');
+        if (i+1 < num) s.classList.add('done');
+        if (i+1 === num) s.classList.add('active');
+    });
+    document.getElementById(`screen-${num}`).classList.add('active');
+    window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function showLoad(title, msg) {
+    document.getElementById('load-title').textContent = title;
+    document.getElementById('load-msg').textContent = msg;
+    document.getElementById('loading').classList.add('show');
+}
+function hideLoad() { document.getElementById('loading').classList.remove('show'); }
+
+// ══════════════════════════════
+//  Placeholders
+// ══════════════════════════════
+function updatePlaceholders() {
+    const s = document.getElementById('subject-select').value;
+    const el = document.getElementById('test-range');
+    const map = {
+        '歴史':'例：歴史：教科書 p.60〜p.85（織田信長、豊臣秀吉、天下統一の流れ）',
+        '公民':'例：公民：p.24〜p.45（人権と日本国憲法、自由権、社会権）',
+        '地理':'例：地理：p.30〜p.60（アジア州の気候と産業、中国・インドの発展）',
+        '数学':'例：数学：p.40〜p.55（連立方程式の利用、割合や速さの文章題）',
+        '理科':'例：理科：p.80〜p.105（植物の光合成・呼吸・蒸散の実験）',
+        '英語':'例：英語：Unit 4〜6（現在完了形、受け身、関係代名詞）',
+        '国語':'例：国語：「走れメロス」（語句の意味、心情変化、主題）',
+    };
+    el.placeholder = map[s] || '教科書のページ数・単元名・重要語句を入力してください。';
+}
+
+// ══════════════════════════════
+//  Tabs & toggle
+// ══════════════════════════════
+function switchTab(p) {
+    document.querySelectorAll('.tab').forEach(t=>t.classList.remove('active'));
+    ['A','B','C'].forEach(x => document.getElementById(`content-${x}`).style.display='none');
+    document.getElementById(`tab-${p}`).classList.add('active');
+    document.getElementById(`content-${p}`).style.display='block';
+}
+function toggleAns(id) {
+    const box = document.getElementById(id);
+    box.classList.toggle('open');
+    const btn = box.previousElementSibling;
+    if (btn) btn.textContent = box.classList.contains('open') ? '解答を隠す ▲' : '解答・解説を見る ▼';
+}
+
+// ══════════════════════════════
+//  STEP 1: Generate
+// ══════════════════════════════
+async function handleGenerate() {
+    const range = document.getElementById('test-range').value.trim();
+    if (!range) { alert('テスト範囲を入力してください。'); return; }
+
+    const subject = document.getElementById('subject-select').value;
+    const textbook = document.getElementById('textbook-select').value;
+    const teacherFeature = document.getElementById('teacher-feature').value;
+    const totalScore = parseInt(document.getElementById('total-score').value) || 100;
+    const hasImages = testGroups.some(g => g.images.length > 0);
+
+    document.getElementById('generate-btn').disabled = true;
+    document.querySelectorAll('.subj-disp').forEach(el => el.textContent = subject);
+    ['A','B','C'].forEach(p => document.getElementById(`td-${p}`).textContent = totalScore);
+    document.getElementById('res-total').textContent = totalScore;
+
+    try {
+        // Step A: 形式分析（写真がある場合）
+        if (hasImages && !detectedFormat) {
+            showLoad('写真を分析中...', 'AIが過去問の形式・問題数・配点を読み取っています');
+            const groupsPayload = testGroups
+                .filter(g => g.images.length > 0)
+                .map(g => ({ label: g.label, images: g.images }));
+            const fmtRes = await fetch('/api/generate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ mode: 'analyze_format', payload: { testGroups: groupsPayload } })
+            });
+            if (fmtRes.ok) {
+                detectedFormat = await fmtRes.json();
+                showFormatCard(detectedFormat);
+            }
+        }
+
+        // Step B: テスト生成
+        showLoad('AIがテストを生成中...', '分析した形式に合わせて問題を作成しています（30秒ほどかかる場合があります）');
+        const genRes = await fetch('/api/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                mode: 'generate',
+                payload: {
+                    subject, textbook, range, teacherFeature, totalScore,
+                    format: detectedFormat,
+                    testGroups: testGroups.filter(g => g.images.length > 0).map(g => ({ label: g.label, images: g.images }))
+                }
+            })
+        });
+        if (!genRes.ok) throw new Error(`HTTP ${genRes.status}`);
+        const data = await genRes.json();
+        generatedPatterns = data.patterns;
+        ['A','B','C'].forEach(p => renderPaper(p, generatedPatterns[p]));
+        document.getElementById('api-notice-2').style.display = 'none';
+    } catch(e) {
+        console.error(e);
+        loadFallback(totalScore);
+        document.getElementById('api-notice-2').style.display = 'block';
+    }
+
+    hideLoad();
+    document.getElementById('generate-btn').disabled = false;
+    goTo(2);
+}
+
+function showFormatCard(fmt) {
+    if (!fmt || !fmt.format) return;
+    const f = fmt.format;
+    const card = document.getElementById('format-card');
+    document.getElementById('format-summary').textContent = fmt.analysis_summary || '';
+    const tags = [
+        `合計 ${f.total_questions}問`,
+        `大問 ${f.large_sections}つ`,
+        ...(f.question_types || []).map(t => `${t.type} ${t.count}問（各${t.score_each}点）`)
+    ];
+    document.getElementById('format-tags').innerHTML = tags.map(t=>`<span class="format-tag">${t}</span>`).join('');
+    card.classList.add('show');
+}
+
+// ══════════════════════════════
+//  Render paper
+// ══════════════════════════════
+function renderPaper(pattern, data) {
+    const container = document.getElementById(`paper-${pattern}`);
+    if (!data || !data.questions?.length) {
+        container.innerHTML = '<p style="color:var(--muted)">問題の生成に失敗しました。</p>'; return;
+    }
+    container.innerHTML = data.questions.map((q, qi) => {
+        const subs = q.subs.map((s, si) => {
+            const aid = `ans-${pattern}-${qi}-${si}`;
+            return `<div class="qsub">
+                <div class="qmeta">
+                    ${s.type ? `<span class="qtype-badge">${s.type}</span>` : ''}
+                    <span class="qscore-badge">${s.score}点</span>
+                </div>
+                <div class="qtext">${s.q}</div>
+                <button class="ans-btn" onclick="toggleAns('${aid}')">解答・解説を見る ▼</button>
+                <div class="ans-box" id="${aid}"><strong>【解答・解説】</strong><br>${s.a}</div>
+            </div>`;
+        }).join('');
+        return `<div class="qblock">
+            <div class="qtitle">${q.title}</div>
+            ${subs}
+        </div>`;
+    }).join('');
+}
+
+// ══════════════════════════════
+//  Go to scoring
+// ══════════════════════════════
+function goToScoring() {
+    const activePtn = ['A','B','C'].find(p =>
+        document.getElementById(`tab-${p}`).classList.contains('active')) || 'A';
+    activePattern = activePtn;
+    const ptn = generatedPatterns[activePtn];
+    const totalScore = parseInt(document.getElementById('total-score').value) || 100;
+
+    document.getElementById('pattern-info').textContent =
+        `採点対象：パターン${activePtn}（${ptn?.label || ''}）`;
+    document.getElementById('total-disp').textContent = totalScore;
+    document.getElementById('res-total').textContent = totalScore;
+
+    scoreResults = [];
+    (ptn?.questions || []).forEach(q => {
+        q.subs.forEach(s => {
+            scoreResults.push({ id: s.id, q: s.q, type: s.type || '', score: s.score, correct: null });
+        });
+    });
+
+    renderScoreTable();
+    updateScoreBar();
+    goTo(3);
+}
+
+function renderScoreTable() {
+    document.getElementById('score-tbody').innerHTML = scoreResults.map((r, i) => `
+        <tr id="sr-${i}" style="transition:background 0.2s">
+            <td style="font-weight:bold;color:var(--muted);font-size:12px">${i+1}</td>
+            <td style="font-size:13px;line-height:1.5">${r.q}</td>
+            <td class="type-col"><span class="qtype-badge" style="font-size:10px">${r.type || '―'}</span></td>
+            <td class="score-col">${r.score}</td>
+            <td class="result-col">
+                <div class="res-toggle">
+                    <button class="res-btn ok" onclick="setResult(${i},true)">○</button>
+                    <button class="res-btn ng" onclick="setResult(${i},false)">✕</button>
+                </div>
+            </td>
+        </tr>`).join('');
+}
+
+function setResult(idx, ok) {
+    scoreResults[idx].correct = ok;
+    const row = document.getElementById(`sr-${idx}`);
+    row.querySelectorAll('.res-btn').forEach(b => b.classList.remove('on'));
+    row.querySelector(ok ? '.res-btn.ok' : '.res-btn.ng').classList.add('on');
+    row.style.background = ok ? '#f0fdf4' : '#fff1f2';
+    updateScoreBar();
+}
+
+function updateScoreBar() {
+    const total = parseInt(document.getElementById('total-score').value) || 100;
+    const earned = scoreResults.filter(r=>r.correct).reduce((s,r)=>s+r.score,0);
+    const okCnt = scoreResults.filter(r=>r.correct===true).length;
+    const pct = Math.round(earned/total*100);
+    document.getElementById('cur-score').textContent = earned;
+    document.getElementById('score-pct').textContent = pct;
+    document.getElementById('ok-cnt').textContent = okCnt;
+    document.getElementById('all-cnt').textContent = scoreResults.length;
+    const bar = document.getElementById('score-bar');
+    bar.style.width = pct+'%';
+    bar.style.background = pct>=80?'#10b981':pct>=60?'#f59e0b':'#ef4444';
+}
+
+// ══════════════════════════════
+//  Analyze
+// ══════════════════════════════
+async function handleAnalyze() {
+    const subject = document.getElementById('subject-select').value;
+    const range = document.getElementById('test-range').value;
+    const totalScore = parseInt(document.getElementById('total-score').value) || 100;
+    const comment = document.getElementById('score-comment').value;
+    const earned = scoreResults.filter(r=>r.correct).reduce((s,r)=>s+r.score,0);
+
+    document.getElementById('res-score').textContent = earned;
+    showLoad('弱点を分析中...', 'AIがあなたの苦手パターンを特定しています');
+
+    try {
+        const res = await fetch('/api/generate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                mode: 'analyze',
+                payload: { subject, range, totalScore, results: scoreResults, comment }
+            })
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        const data = await res.json();
+        renderAnalysis(data);
+        document.getElementById('api-notice-4').style.display = 'none';
+    } catch(e) {
+        console.error(e);
+        renderFallbackAnalysis(earned, totalScore);
+        document.getElementById('api-notice-4').style.display = 'block';
+    }
+    hideLoad();
+    goTo(4);
+}
+
+function renderAnalysis(data) {
+    document.getElementById('res-score').textContent = data.score ?? '―';
+    document.getElementById('score-cmt').textContent = data.score_comment || '';
+    document.getElementById('weak-tags').innerHTML =
+        (data.weak_tags||[]).map(t=>`<span class="weak-tag">${t}</span>`).join('');
+    const icons = ['📌','📖','✍️','🔁','💡'];
+    document.getElementById('advice-list').innerHTML =
+        (data.advice||'').split('\n').filter(Boolean).map((l,i)=>
+            `<div class="advice-item"><span>${icons[i%5]}</span><span>${l}</span></div>`).join('');
+    document.getElementById('extra-qs').innerHTML =
+        (data.review_questions||[]).map((rq,i)=>{
+            const aid=`ex-${i}`;
+            return `<div class="qblock">
+                <div class="qtitle">${rq.title}</div>
+                <div class="qsub"><div class="qtext">${rq.q}</div></div>
+                <button class="ans-btn" onclick="toggleAns('${aid}')">解答・解説を見る ▼</button>
+                <div class="ans-box" id="${aid}"><strong>【解答・解説】</strong><br>${rq.a}</div>
+            </div>`;
+        }).join('');
+}
+
+function renderFallbackAnalysis(earned, total) {
+    const pct = Math.round(earned/total*100);
+    const cmt = pct>=80?'よく頑張っています！苦手な部分を集中的に復習しましょう。'
+        :pct>=60?'半分以上できています。弱点を絞って対策しましょう。'
+        :'基本事項から丁寧に見直す必要があります。焦らず確認しましょう。';
+    document.getElementById('score-cmt').textContent = cmt;
+    document.getElementById('weak-tags').innerHTML =
+        ['用語の暗記不足','因果関係の理解不足','記述の表現力'].map(t=>`<span class="weak-tag">${t}</span>`).join('');
+    document.getElementById('advice-list').innerHTML = [
+        '📌 間違えた問題をノートに書き直し、意味と背景をセットで覚えましょう。',
+        '📖 教科書の該当ページを読み直し、重要語句を太字でチェックしてください。',
+        '✍️ 記述問題は「キーワード→理由→結論」の3段構成で練習しましょう。',
+        '🔁 今夜と明朝の2回、下の特訓問題を解き直してください。'
+    ].map(l=>`<div class="advice-item"><span>${l}</span></div>`).join('');
+    document.getElementById('extra-qs').innerHTML = [
+        {t:'【特訓1】語句の暗記確認（10点）',q:'廃藩置県が実施された年と、旧藩主を東京に集めた理由を答えなさい。',a:'<b>1871年。</b>旧藩主が地方に残ると独自支配が続くため、東京に移住させ中央から派遣した県令に統治させた。'},
+        {t:'【特訓2】因果関係（10点）',q:'地租改正が実施された直接の目的を答えなさい。',a:'<b>米の現物納から地価3%の現金納に変えることで政府の財政を安定させるため。</b>'},
+        {t:'【特訓3】記述練習（10点）',q:'自由民権運動に対する政府の「飴」と「鞭」の対応をそれぞれ答えなさい。',a:'<b>鞭：集会条例で言論・集会を制限。飴：国会開設の詔（1881年）で議会設立を約束した。</b>'},
+        {t:'【特訓4】コラム・注釈（10点）',q:'岩倉使節団が条約改正に失敗した理由を「文明国」を使って答えなさい。',a:'<b>欧米が日本をまだ「文明国」と認めず、近代的な法制度が整っていなかったため。</b>'},
+        {t:'【特訓5】比較・思考力（10点）',q:'大日本帝国憲法と日本国憲法の最大の違いを「主権」を使って説明しなさい。',a:'<b>大日本帝国憲法は天皇主権、日本国憲法は国民主権。</b>1945年の敗戦による転換。'}
+    ].map((rq,i)=>{
+        const aid=`ex-fb-${i}`;
+        return `<div class="qblock">
+            <div class="qtitle">${rq.t}</div>
+            <div class="qsub"><div class="qtext">${rq.q}</div></div>
+            <button class="ans-btn" onclick="toggleAns('${aid}')">解答・解説を見る ▼</button>
+            <div class="ans-box" id="${aid}"><strong>【解答・解説】</strong><br>${rq.a}</div>
+        </div>`;
+    }).join('');
+}
+
+// ══════════════════════════════
+//  Fallback patterns
+// ══════════════════════════════
+function loadFallback(totalScore) {
+    const s = Math.round(totalScore / 10);
+    generatedPatterns = {
+        A:{ label:'基本・標準', questions:[
+            { title:`【大問１】基本語句の確認（計${s*4}点）`, subs:[
+                {id:'A-1-1',type:'穴埋め',q:'（１）明治維新が起こった年号を答えなさい。',a:'<b>1868年。</b>',score:s},
+                {id:'A-1-2',type:'穴埋め',q:'（２）廃藩置県が実施された年を答えなさい。',a:'<b>1871年。</b>',score:s},
+                {id:'A-1-3',type:'短答',q:'（３）自由民権運動を主導した人物を答えなさい。',a:'<b>板垣退助。</b>',score:s},
+                {id:'A-1-4',type:'短答',q:'（４）大日本帝国憲法が発布された年を答えなさい。',a:'<b>1889年。</b>',score:s},
+            ]},
+            { title:`【大問２】富国強兵・文明開化（計${s*6}点）`, subs:[
+                {id:'A-2-1',type:'短答',q:'（１）富国強兵の「強兵」にあたる政策を1つ答えなさい。',a:'<b>徴兵令（1873年）。</b>',score:s*2},
+                {id:'A-2-2',type:'短答',q:'（２）文明開化の具体例を2つ挙げなさい。',a:'<b>ガス灯の設置・洋服の普及・太陽暦の採用など。</b>',score:s*2},
+                {id:'A-2-3',type:'短答',q:'（３）岩倉使節団の主な目的を答えなさい。',a:'<b>欧米の視察・不平等条約の改正交渉。</b>',score:s*2},
+            ]},
+        ]},
+        B:{ label:'応用・クセ再現', questions:[
+            { title:`【大問１】注釈・コラム問題（計${s*5}点）`, subs:[
+                {id:'B-1-1',type:'記述',q:'（１）西南戦争が「日本最後の内戦」と呼ばれる理由を徴兵制との関係で答えなさい。',a:'<b>徴兵令による国民軍が士族中心の西郷軍を破ったため。</b>',score:s*3},
+                {id:'B-1-2',type:'選択',q:'（２）「殖産興業」にあたらないものを選びなさい。①富岡製糸場建設　②徴兵令公布　③鉄道整備　④電信普及',a:'<b>②徴兵令の公布。</b>これは「強兵」にあたる。',score:s*2},
+            ]},
+            { title:`【大問２】因果関係・ひっかけ（計${s*5}点）`, subs:[
+                {id:'B-2-1',type:'記述',q:'廃藩置県と地租改正のどちらが「財政の安定」に直接つながるか。理由も答えなさい。',a:'<b>地租改正。</b>米の現物納から地価3%の現金納に変えることで安定した税収を得られるようになったため。',score:s*5},
+            ]},
+        ]},
+        C:{ label:'記述・思考力', questions:[
+            { title:`【大問１】記述問題（計${s*6}点）`, subs:[
+                {id:'C-1-1',type:'記述',q:'（１）明治政府が富国強兵・殖産興業を急いだ理由を国際情勢をふまえて60字以内で説明しなさい。',a:'<b>模範解答：欧米列強がアジアを植民地化していたため、日本も軍事力と経済力を高めて独立を守る必要があったから。</b>',score:s*2},
+                {id:'C-1-2',type:'記述',q:'（２）廃藩置県が中央集権化につながった理由を藩主の扱いに触れて50字以内で答えなさい。',a:'<b>模範解答：藩主を東京に移し、政府が派遣した県令が各地を統治することで全国を直接支配できるようになったから。</b>',score:s*2},
+                {id:'C-1-3',type:'記述',q:'（３）大日本帝国憲法と日本国憲法の「主権の違い」を比較して説明しなさい。',a:'<b>大日本帝国憲法は天皇主権、日本国憲法は国民主権。</b>',score:s*2},
+            ]},
+            { title:`【大問２】資料読み取り（計${s*4}点）`, subs:[
+                {id:'C-2-1',type:'記述',q:'岩倉使節団が条約改正に失敗した理由を「文明国」という言葉を使って40字以内で答えなさい。',a:'<b>模範解答：当時の日本は欧米から「文明国」と認められておらず、近代的な法制度が整備されていなかったため。</b>',score:s*4},
+            ]},
+        ]},
+    };
+    ['A','B','C'].forEach(p => renderPaper(p, generatedPatterns[p]));
+}
+
+// ══════════════════════════════
+//  Init
+// ══════════════════════════════
+updatePlaceholders();
+addTestGroup(); // 最初から1つ表示
+</script>
+</body>
+</html>
+HTMLEOF
+echo "index.html: $(wc -l < /home/claude/test-app/index.html) lines"
